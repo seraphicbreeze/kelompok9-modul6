@@ -50,7 +50,7 @@ export default function LoginPage({ onLoginSuccess }) {
     setSubmittingMode('credentials')
     window.setTimeout(() => {
       setSubmittingMode('')
-      onLoginSuccess()
+      onLoginSuccess(trimmed)
     }, 450)
   }
 
@@ -59,7 +59,7 @@ export default function LoginPage({ onLoginSuccess }) {
     setSubmittingMode('google')
     window.setTimeout(() => {
       setSubmittingMode('')
-      onLoginSuccess()
+      onLoginSuccess('')
     }, 450)
   }
 

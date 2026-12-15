@@ -1,6 +1,7 @@
 import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react'
 import {
   CURRENT_STUDENT,
+  resolveStudentByIdentifier,
   INITIAL_EVENTS,
   INITIAL_UPCOMING_TICKETS,
   INITIAL_COMPLETED_TICKETS,
@@ -278,6 +279,7 @@ export default function App() {
     const wasStudent = !session || session.role === 'student'
     clearSession()
     setSession(null)
+    setStudent(CURRENT_STUDENT)
     setQrTicket(null)
     setPrintTicket(null)
     setGlobalSearch('')
@@ -676,10 +678,12 @@ export default function App() {
         <Suspense fallback={<PageFallback />}>
         {page === 'login' && (
           <LoginPage
-            onLoginSuccess={() => {
-              startSession('student', student.name)
+            onLoginSuccess={(identifier) => {
+              const matchedStudent = resolveStudentByIdentifier(identifier)
+              setStudent(matchedStudent)
+              startSession('student', matchedStudent.name)
               navigate('beranda')
-              addToast(`Selamat datang kembali, ${student.shortName}!`, 'success')
+              addToast(`Selamat datang, ${matchedStudent.shortName}!`, 'success')
             }}
           />
         )}

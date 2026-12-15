@@ -82,6 +82,214 @@ export const CURRENT_STUDENT = {
   skpiTarget: 100,
 }
 
+export const STUDENT_DIRECTORY = [
+  CURRENT_STUDENT,
+  {
+    name: 'Pinkan Dea Sastri Yuliana',
+    shortName: 'Pinkan D.',
+    initials: 'PD',
+    nbi: '1462400153',
+    fakultas: 'Fakultas Teknologi Elektro dan Informatika Cerdas (FTEIC)',
+    prodi: 'Teknik Informatika',
+    semester: 'Semester 5',
+    email: 'pinkan.mhs@untag-sby.ac.id',
+    phone: '0812-3456-7891',
+    skpiTarget: 100,
+  },
+  {
+    name: 'Adinda Dewi Ardhianti',
+    shortName: 'Adinda D.',
+    initials: 'AD',
+    nbi: '1462400169',
+    fakultas: 'Fakultas Teknologi Elektro dan Informatika Cerdas (FTEIC)',
+    prodi: 'Teknik Informatika',
+    semester: 'Semester 5',
+    email: 'adinda.mhs@untag-sby.ac.id',
+    phone: '0812-3456-7892',
+    skpiTarget: 100,
+  },
+  {
+    name: 'Adit Eka Prastama',
+    shortName: 'Adit E.',
+    initials: 'AE',
+    nbi: '1462400166',
+    fakultas: 'Fakultas Teknologi Elektro dan Informatika Cerdas (FTEIC)',
+    prodi: 'Teknik Informatika',
+    semester: 'Semester 5',
+    email: 'adit.mhs@untag-sby.ac.id',
+    phone: '0812-3456-7893',
+    skpiTarget: 100,
+  },
+  {
+    name: 'Nahnu Rohmania',
+    shortName: 'Nahnu R.',
+    initials: 'NR',
+    nbi: '1462400146',
+    fakultas: 'Fakultas Teknologi Elektro dan Informatika Cerdas (FTEIC)',
+    prodi: 'Teknik Informatika',
+    semester: 'Semester 5',
+    email: 'nahnu.mhs@untag-sby.ac.id',
+    phone: '0812-3456-7894',
+    skpiTarget: 100,
+  },
+  {
+    name: 'Muhammad Andra Raditya Irawan',
+    shortName: 'M. Andra R.',
+    initials: 'MA',
+    nbi: '1462400150',
+    fakultas: 'Fakultas Teknologi Elektro dan Informatika Cerdas (FTEIC)',
+    prodi: 'Teknik Informatika',
+    semester: 'Semester 5',
+    email: 'andra.mhs@untag-sby.ac.id',
+    phone: '0812-3456-7895',
+    skpiTarget: 100,
+  },
+  {
+    name: 'Ardani Juniarta Mustafa',
+    shortName: 'Ardani J.',
+    initials: 'AJ',
+    nbi: '1462400158',
+    fakultas: 'Fakultas Teknologi Elektro dan Informatika Cerdas (FTEIC)',
+    prodi: 'Teknik Informatika',
+    semester: 'Semester 5',
+    email: 'ardani.mhs@untag-sby.ac.id',
+    phone: '0812-3456-7896',
+    skpiTarget: 100,
+  },
+  {
+    name: 'Nofrida Toni',
+    shortName: 'Nofrida T.',
+    initials: 'NT',
+    nbi: '1462400144',
+    fakultas: 'Fakultas Teknologi Elektro dan Informatika Cerdas (FTEIC)',
+    prodi: 'Teknik Informatika',
+    semester: 'Semester 5',
+    email: 'nofrida.mhs@untag-sby.ac.id',
+    phone: '0812-3456-7897',
+    skpiTarget: 100,
+  },
+  {
+    name: 'Ilda Rismiyanti',
+    shortName: 'Ilda R.',
+    initials: 'IR',
+    nbi: '1462400103',
+    fakultas: 'Fakultas Teknologi Elektro dan Informatika Cerdas (FTEIC)',
+    prodi: 'Teknik Informatika',
+    semester: 'Semester 5',
+    email: 'ilda.mhs@untag-sby.ac.id',
+    phone: '0812-3456-7898',
+    skpiTarget: 100,
+  },
+  {
+    name: 'Selvi Tri Wulandari',
+    shortName: 'Selvi T.',
+    initials: 'ST',
+    nbi: '1462400023',
+    fakultas: 'Fakultas Teknologi Elektro dan Informatika Cerdas (FTEIC)',
+    prodi: 'Teknik Informatika',
+    semester: 'Semester 5',
+    email: 'selvi.mhs@untag-sby.ac.id',
+    phone: '0812-3456-7899',
+    skpiTarget: 100,
+  },
+  {
+    name: 'Verina Saraswati',
+    shortName: 'Verina S.',
+    initials: 'VS',
+    nbi: '1462400057',
+    fakultas: 'Fakultas Teknologi Elektro dan Informatika Cerdas (FTEIC)',
+    prodi: 'Teknik Informatika',
+    semester: 'Semester 5',
+    email: 'verina.mhs@untag-sby.ac.id',
+    phone: '0812-3456-7801',
+    skpiTarget: 100,
+  },
+  {
+    name: 'Maizen Kahlil Gibran',
+    shortName: 'Maizen K.',
+    initials: 'MK',
+    nbi: '1462400157',
+    fakultas: 'Fakultas Teknologi Elektro dan Informatika Cerdas (FTEIC)',
+    prodi: 'Teknik Informatika',
+    semester: 'Semester 5',
+    email: 'maizen.mhs@untag-sby.ac.id',
+    phone: '0812-3456-7802',
+    skpiTarget: 100,
+  },
+  {
+    name: 'Armelia Jeniref Fay',
+    shortName: 'Armelia J.',
+    initials: 'AJ',
+    nbi: '1462400064',
+    fakultas: 'Fakultas Teknologi Elektro dan Informatika Cerdas (FTEIC)',
+    prodi: 'Teknik Informatika',
+    semester: 'Semester 5',
+    email: 'armelia.mhs@untag-sby.ac.id',
+    phone: '0812-3456-7803',
+    skpiTarget: 100,
+  },
+  {
+    name: 'Hilya Najwa Aulia',
+    shortName: 'Hilya N.',
+    initials: 'HN',
+    nbi: '1462400047',
+    fakultas: 'Fakultas Teknologi Elektro dan Informatika Cerdas (FTEIC)',
+    prodi: 'Teknik Informatika',
+    semester: 'Semester 5',
+    email: 'hilya.mhs@untag-sby.ac.id',
+    phone: '0812-3456-7804',
+    skpiTarget: 100,
+  },
+]
+
+export function resolveStudentByIdentifier(identifier) {
+  const clean = (identifier || '').trim()
+  if (!clean) return CURRENT_STUDENT
+
+  const matched = STUDENT_DIRECTORY.find(
+    (s) => s.nbi === clean || s.email.toLowerCase() === clean.toLowerCase()
+  )
+  if (matched) return matched
+
+  if (/^\d{10}$/.test(clean)) {
+    return {
+      name: `Mahasiswa (${clean})`,
+      shortName: `Mhs ${clean.slice(-4)}`,
+      initials: 'MH',
+      nbi: clean,
+      fakultas: 'Fakultas Teknologi Elektro dan Informatika Cerdas (FTEIC)',
+      prodi: 'Teknik Informatika',
+      semester: 'Semester 5',
+      email: `${clean}@untag-sby.ac.id`,
+      phone: '-',
+      skpiTarget: 100,
+    }
+  }
+
+  const emailPrefix = clean.split('@')[0] || 'Mahasiswa'
+  const formattedName = emailPrefix
+    .replace(/[._-]+/g, ' ')
+    .replace(/\b\w/g, (c) => c.toUpperCase())
+  const parts = formattedName.split(' ').filter(Boolean)
+  const initials =
+    parts.length >= 2
+      ? `${parts[0][0]}${parts[1][0]}`.toUpperCase()
+      : formattedName.slice(0, 2).toUpperCase()
+
+  return {
+    name: formattedName,
+    shortName: parts.length >= 2 ? `${parts[0]} ${parts[1][0]}.` : formattedName,
+    initials: initials || 'MH',
+    nbi: '1462400199',
+    fakultas: 'Fakultas Teknologi Elektro dan Informatika Cerdas (FTEIC)',
+    prodi: 'Teknik Informatika',
+    semester: 'Semester 5',
+    email: clean,
+    phone: '-',
+    skpiTarget: 100,
+  }
+}
+
 export const INITIAL_EVENTS = [
   {
     id: 'evt-lkti-2026',
