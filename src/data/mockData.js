@@ -240,6 +240,18 @@ export const STUDENT_DIRECTORY = [
     phone: '0812-3456-7804',
     skpiTarget: 100,
   },
+  {
+    name: 'Reyna Salsa Billa',
+    shortName: 'Reyna S.',
+    initials: 'RS',
+    nbi: '1412400076',
+    fakultas: 'Fakultas Teknik (FT)',
+    prodi: 'Teknik Industri',
+    semester: 'Semester 5',
+    email: 'reyna.mhs@untag-sby.ac.id',
+    phone: '0812-3456-7805',
+    skpiTarget: 100,
+  },
 ]
 
 export function resolveStudentByIdentifier(identifier) {
