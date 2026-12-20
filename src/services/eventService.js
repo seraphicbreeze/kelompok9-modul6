@@ -162,3 +162,284 @@ export async function postHimaEventAsync(payload) {
 
   return { ok: true, createdAt: new Date().toISOString(), ...payload }
 }
+
+// ---------------------------------------------------------------------------
+// Persistensi Filter Katalog (URL query parameters + sessionStorage)
+// ---------------------------------------------------------------------------
+const CATALOG_FILTER_SESSION_KEY = `${STORAGE_PREFIX}catalog_filters`
+const CATALOG_QUERY_KEYS = ['category', 'cats', 'month', 'skpi', 'available', 'sort', 'q']
+const VALID_CATEGORIES = ['Seminar', 'Workshop', 'Lomba']
+const VALID_MONTHS = ['November 2026', 'Desember 2026', 'Semua Bulan']
+const VALID_SORTS = ['deadline', 'skpi', 'kuota']
+
+export const DEFAULT_CATALOG_FILTERS = {
+  activeTab: 'Semua Acara',
+  sortBy: 'deadline',
+  skpiFilter: 'skpi',
+  selectedCats: {
+    Seminar: true,
+    Workshop: true,
+    Lomba: true,
+  },
+  monthFilter: 'November 2026',
+  onlyAvailable: true,
+  q: '',
+}
+
+export function normalizeCatalogTab(raw) {
+  const clean = (raw || '').trim().toLowerCase()
+  return VALID_CATEGORIES.find((cat) => cat.toLowerCase() === clean) || 'Semua Acara'
+}
+
+export function parseCatalogFiltersFromSearch(search = '') {
+  const params = new URLSearchParams(search)
+  const hasParams = CATALOG_QUERY_KEYS.some((k) => params.has(k))
+  if (!hasParams) {
+    return { hasParams: false, filters: { ...DEFAULT_CATALOG_FILTERS } }
+  }
+
+  let activeTab = DEFAULT_CATALOG_FILTERS.activeTab
+  let selectedCats = { ...DEFAULT_CATALOG_FILTERS.selectedCats }
+
+  if (params.has('category')) {
+    const matchedTab = normalizeCatalogTab(params.get('category'))
+    activeTab = matchedTab
+    if (matchedTab !== 'Semua Acara') {
+      selectedCats = {
+        Seminar: matchedTab === 'Seminar',
+        Workshop: matchedTab === 'Workshop',
+        Lomba: matchedTab === 'Lomba',
+      }
+    }
+  } else if (params.has('cats')) {
+    const rawCats = params
+      .get('cats')
+      .split(',')
+      .map((s) => normalizeCatalogTab(s))
+      .filter((s) => s !== 'Semua Acara')
+    selectedCats = {
+      Seminar: rawCats.includes('Seminar'),
+      Workshop: rawCats.includes('Workshop'),
+      Lomba: rawCats.includes('Lomba'),
+    }
+    activeTab = rawCats.length === 1 ? rawCats[0] : 'Semua Acara'
+  }
+
+  const rawMonth = params.get('month') || ''
+  const monthFilter = VALID_MONTHS.includes(rawMonth)
+    ? rawMonth
+    : DEFAULT_CATALOG_FILTERS.monthFilter
+
+  const rawSkpi = params.get('skpi')
+  const skpiFilter = rawSkpi === 'all' || rawSkpi === 'skpi' ? rawSkpi : 'skpi'
+
+  const onlyAvailable = params.has('available') ? params.get('available') !== '0' : true
+
+  const rawSort = params.get('sort') || ''
+  const sortBy = VALID_SORTS.includes(rawSort) ? rawSort : DEFAULT_CATALOG_FILTERS.sortBy
+
+  const q = params.get('q') || ''
+
+  return {
+    hasParams: true,
+    filters: {
+      activeTab,
+      sortBy,
+      skpiFilter,
+      selectedCats,
+      monthFilter,
+      onlyAvailable,
+      q,
+    },
+  }
+}
+
+export function loadCatalogFilters() {
+  try {
+    const raw = window.sessionStorage.getItem(CATALOG_FILTER_SESSION_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw)
+    if (!parsed || typeof parsed !== 'object') return null
+
+    const selectedCats = {
+      Seminar: parsed.selectedCats?.Seminar !== false,
+      Workshop: parsed.selectedCats?.Workshop !== false,
+      Lomba: parsed.selectedCats?.Lomba !== false,
+    }
+
+    return {
+      activeTab: VALID_CATEGORIES.includes(parsed.activeTab) ? parsed.activeTab : 'Semua Acara',
+      sortBy: VALID_SORTS.includes(parsed.sortBy) ? parsed.sortBy : 'deadline',
+      skpiFilter: parsed.skpiFilter === 'all' ? 'all' : 'skpi',
+      selectedCats,
+      monthFilter: VALID_MONTHS.includes(parsed.monthFilter)
+        ? parsed.monthFilter
+        : DEFAULT_CATALOG_FILTERS.monthFilter,
+      onlyAvailable: parsed.onlyAvailable !== false,
+      q: typeof parsed.q === 'string' ? parsed.q : '',
+    }
+  } catch {
+    return null
+  }
+}
+
+export function saveCatalogFilters(filters) {
+  try {
+    window.sessionStorage.setItem(CATALOG_FILTER_SESSION_KEY, JSON.stringify(filters))
+  } catch {
+    // Abaikan jika sessionStorage tidak tersedia
+  }
+}
+
+export function clearCatalogFilters() {
+  try {
+    window.sessionStorage.removeItem(CATALOG_FILTER_SESSION_KEY)
+  } catch {
+    // Abaikan
+  }
+}
+
+export function syncCatalogUrl(filters) {
+  try {
+    const url = new URL(window.location.href)
+    CATALOG_QUERY_KEYS.forEach((k) => url.searchParams.delete(k))
+
+    if (filters) {
+      url.pathname = '/katalog'
+      const checkedList = VALID_CATEGORIES.filter((cat) => filters.selectedCats?.[cat])
+
+      if (filters.activeTab && filters.activeTab !== 'Semua Acara') {
+        url.searchParams.set('category', filters.activeTab.toLowerCase())
+      } else if (checkedList.length !== VALID_CATEGORIES.length) {
+        url.searchParams.set('cats', checkedList.map((c) => c.toLowerCase()).join(','))
+      }
+
+      if (filters.monthFilter && filters.monthFilter !== DEFAULT_CATALOG_FILTERS.monthFilter) {
+        url.searchParams.set('month', filters.monthFilter)
+      }
+
+      if (filters.skpiFilter && filters.skpiFilter !== DEFAULT_CATALOG_FILTERS.skpiFilter) {
+        url.searchParams.set('skpi', filters.skpiFilter)
+      }
+
+      if (filters.onlyAvailable === false) {
+        url.searchParams.set('available', '0')
+      }
+
+      if (filters.sortBy && filters.sortBy !== DEFAULT_CATALOG_FILTERS.sortBy) {
+        url.searchParams.set('sort', filters.sortBy)
+      }
+
+      const trimmedQ = (filters.q || '').trim()
+      if (trimmedQ) {
+        url.searchParams.set('q', trimmedQ)
+      }
+    }
+
+    const nextRelative = `${url.pathname}${url.search}${url.hash}`
+    const currentRelative = `${window.location.pathname}${window.location.search}${window.location.hash}`
+    if (nextRelative !== currentRelative) {
+      window.history.replaceState(null, '', nextRelative)
+    }
+  } catch {
+    // Abaikan jika history API dibatasi
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Routing URL Bersih untuk Seluruh Halaman Portal Mahasiswa & Pengelola
+// ---------------------------------------------------------------------------
+const PAGE_PATHS = {
+  login: '/',
+  beranda: '/beranda',
+  katalog: '/katalog',
+  riwayat: '/riwayat',
+  profil: '/profil',
+  'pengelola-login': '/pengelola',
+  'admin-dashboard': '/pengelola/dashboard',
+  'admin-pengguna': '/pengelola/pengguna',
+  'admin-monitoring': '/pengelola/monitoring',
+  'org-kelola': '/pengelola/kelola',
+  'org-peserta': '/pengelola/peserta',
+  'org-scan': '/pengelola/scan',
+}
+
+export function getPathForPage(page, eventId) {
+  if (page === 'detail') {
+    return `/detail/${encodeURIComponent(eventId || 'evt-ai-2026')}`
+  }
+  if (page === 'pendaftaran') {
+    return `/pendaftaran/${encodeURIComponent(eventId || 'evt-ai-2026')}`
+  }
+  return PAGE_PATHS[page] || '/'
+}
+
+export function parseRouteFromLocation(loc = window.location) {
+  const rawPath = loc.pathname || '/'
+  const pathname = rawPath.replace(/\/+$/, '') || '/'
+  const lowerPath = pathname.toLowerCase()
+  const lowerHash = (loc.hash || '').toLowerCase()
+
+  if (lowerPath === '/pengelola/dashboard' || lowerPath === '/admin') {
+    return { isPengelola: true, page: 'admin-dashboard', eventId: null }
+  }
+  if (lowerPath === '/pengelola/pengguna') {
+    return { isPengelola: true, page: 'admin-pengguna', eventId: null }
+  }
+  if (lowerPath === '/pengelola/monitoring') {
+    return { isPengelola: true, page: 'admin-monitoring', eventId: null }
+  }
+  if (lowerPath === '/pengelola/kelola') {
+    return { isPengelola: true, page: 'org-kelola', eventId: null }
+  }
+  if (lowerPath === '/pengelola/peserta') {
+    return { isPengelola: true, page: 'org-peserta', eventId: null }
+  }
+  if (lowerPath === '/pengelola/scan') {
+    return { isPengelola: true, page: 'org-scan', eventId: null }
+  }
+  if (
+    lowerPath.startsWith('/pengelola') ||
+    lowerPath.startsWith('/admin') ||
+    lowerHash.startsWith('#/pengelola') ||
+    lowerHash.startsWith('#/admin')
+  ) {
+    return { isPengelola: true, page: 'pengelola-login', eventId: null }
+  }
+
+  if (lowerPath === '/beranda') {
+    return { isPengelola: false, page: 'beranda', eventId: null }
+  }
+  if (lowerPath === '/katalog') {
+    return { isPengelola: false, page: 'katalog', eventId: null }
+  }
+  if (lowerPath === '/riwayat') {
+    return { isPengelola: false, page: 'riwayat', eventId: null }
+  }
+  if (lowerPath === '/profil') {
+    return { isPengelola: false, page: 'profil', eventId: null }
+  }
+  if (lowerPath.startsWith('/detail/')) {
+    const id = decodeURIComponent(pathname.slice('/detail/'.length))
+    return { isPengelola: false, page: 'detail', eventId: id || 'evt-ai-2026' }
+  }
+  if (lowerPath === '/detail') {
+    return { isPengelola: false, page: 'detail', eventId: null }
+  }
+  if (lowerPath.startsWith('/pendaftaran/')) {
+    const id = decodeURIComponent(pathname.slice('/pendaftaran/'.length))
+    return { isPengelola: false, page: 'pendaftaran', eventId: id || 'evt-ai-2026' }
+  }
+  if (lowerPath === '/pendaftaran') {
+    return { isPengelola: false, page: 'pendaftaran', eventId: null }
+  }
+  if (lowerPath === '/login') {
+    return { isPengelola: false, page: 'login', eventId: null }
+  }
+
+  if (lowerPath === '/' && parseCatalogFiltersFromSearch(loc.search || '').hasParams) {
+    return { isPengelola: false, page: 'katalog', eventId: null }
+  }
+
+  return { isPengelola: false, page: null, eventId: null }
+}

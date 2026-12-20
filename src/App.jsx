@@ -23,6 +23,13 @@ import {
   loadSession,
   saveSession,
   clearSession,
+  DEFAULT_CATALOG_FILTERS,
+  loadCatalogFilters,
+  saveCatalogFilters,
+  clearCatalogFilters,
+  parseCatalogFiltersFromSearch,
+  getPathForPage,
+  parseRouteFromLocation,
 } from './services/eventService'
 import Navbar from './components/Navbar'
 import Footer from './components/Footer'
@@ -58,17 +65,6 @@ function downloadCsvFile(filename, rows) {
   URL.revokeObjectURL(url)
 }
 
-function isPengelolaRoute() {
-  const path = window.location.pathname.toLowerCase()
-  const hash = window.location.hash.toLowerCase()
-  return (
-    path.startsWith('/pengelola') ||
-    path.startsWith('/admin') ||
-    hash.startsWith('#/pengelola') ||
-    hash.startsWith('#/admin')
-  )
-}
-
 // Halaman beranda tiap portal + halaman yang boleh dipulihkan setelah refresh (F5).
 const PORTAL_HOME = {
   student: 'beranda',
@@ -82,17 +78,34 @@ const RESTORABLE_PAGES = {
   organizer: ['org-kelola', 'org-peserta', 'org-scan'],
 }
 
-// Menentukan halaman awal: pulihkan sesi bila ada & sesuai portal pada URL, jika tidak tampilkan login.
-function resolveEntryPage(session) {
-  const pengelolaRoute = isPengelolaRoute()
-  if (session) {
-    const isStudentSession = session.role === 'student'
-    if (isStudentSession !== pengelolaRoute) {
+// Menentukan halaman & event awal dari URL saat ini dan sesi tersimpan.
+function resolveEntryState(session) {
+  const route = parseRouteFromLocation(window.location)
+
+  if (route.isPengelola) {
+    if (session && (session.role === 'admin' || session.role === 'organizer')) {
       const allowed = RESTORABLE_PAGES[session.role] || []
-      return allowed.includes(session.lastPage) ? session.lastPage : PORTAL_HOME[session.role]
+      if (route.page && allowed.includes(route.page)) {
+        return { page: route.page, eventId: null }
+      }
+      return {
+        page: allowed.includes(session.lastPage) ? session.lastPage : PORTAL_HOME[session.role],
+        eventId: null,
+      }
     }
+    return { page: 'pengelola-login', eventId: null }
   }
-  return pengelolaRoute ? 'pengelola-login' : 'login'
+
+  if (session && session.role === 'student') {
+    if (route.page && route.page !== 'login') {
+      return { page: route.page, eventId: route.eventId }
+    }
+    const allowed = RESTORABLE_PAGES.student
+    const restored = allowed.includes(session.lastPage) ? session.lastPage : PORTAL_HOME.student
+    return { page: restored, eventId: null }
+  }
+
+  return { page: 'login', eventId: null }
 }
 
 function PageFallback() {
@@ -106,7 +119,7 @@ function PageFallback() {
 export default function App() {
   // Sesi dibaca dari localStorage (key: user_session) saat aplikasi pertama kali dimuat.
   const [session, setSession] = useState(() => loadSession())
-  const [page, setPage] = useState(() => resolveEntryPage(loadSession()))
+  const [page, setPage] = useState(() => resolveEntryState(loadSession()).page)
   const [student, setStudent] = useState(() =>
     loadFromStorage(STORAGE_KEYS.student, CURRENT_STUDENT)
   )
@@ -125,11 +138,23 @@ export default function App() {
   const [completedTickets, setCompletedTickets] = useState(() =>
     loadFromStorage(STORAGE_KEYS.completedTickets, INITIAL_COMPLETED_TICKETS)
   )
-  const [selectedEventId, setSelectedEventId] = useState('evt-ai-2026')
+  const [selectedEventId, setSelectedEventId] = useState(
+    () => resolveEntryState(loadSession()).eventId || 'evt-ai-2026'
+  )
   const [qrTicket, setQrTicket] = useState(null)
   const [printTicket, setPrintTicket] = useState(null)
-  const [globalSearch, setGlobalSearch] = useState('')
-  const [catalogMonth, setCatalogMonth] = useState('November 2026')
+  const [globalSearch, setGlobalSearch] = useState(() => {
+    const entry = resolveEntryState(loadSession())
+    if (entry.page !== 'katalog') return ''
+    const fromUrl = parseCatalogFiltersFromSearch(window.location.search)
+    if (fromUrl.hasParams) return fromUrl.filters.q
+    return loadCatalogFilters()?.q || ''
+  })
+  const [catalogMonth, setCatalogMonth] = useState(() => {
+    const fromUrl = parseCatalogFiltersFromSearch(window.location.search)
+    if (fromUrl.hasParams) return fromUrl.filters.monthFilter
+    return loadCatalogFilters()?.monthFilter || 'November 2026'
+  })
   const [toasts, setToasts] = useState([])
 
   // Portal Pengelola states
@@ -219,9 +244,36 @@ export default function App() {
     saveToStorage(STORAGE_KEYS.checkedInCount, checkedInCount)
   }, [scanLogs, checkedInCount])
 
+  // Pastikan URL address bar selalu sesuai dengan halaman awal (termasuk saat refresh di root).
+  useEffect(() => {
+    if (page === 'katalog') return
+    const targetPath = getPathForPage(page, selectedEventId)
+    const currentFull = `${window.location.pathname}${window.location.search}${window.location.hash}`
+    if (currentFull !== targetPath) {
+      window.history.replaceState(null, '', targetPath)
+    }
+  }, [])
+
   useEffect(() => {
     const syncRoute = () => {
-      setPage(resolveEntryPage(session))
+      const next = resolveEntryState(session)
+      setPage(next.page)
+      if (next.eventId) {
+        setSelectedEventId(next.eventId)
+      }
+      if (next.page === 'katalog') {
+        const fromUrl = parseCatalogFiltersFromSearch(window.location.search)
+        if (fromUrl.hasParams) {
+          setGlobalSearch(fromUrl.filters.q)
+          setCatalogMonth(fromUrl.filters.monthFilter)
+        } else {
+          const saved = loadCatalogFilters()
+          if (saved) {
+            setGlobalSearch(saved.q || '')
+            setCatalogMonth(saved.monthFilter || 'November 2026')
+          }
+        }
+      }
     }
     window.addEventListener('hashchange', syncRoute)
     window.addEventListener('popstate', syncRoute)
@@ -246,18 +298,25 @@ export default function App() {
       if (e.key !== null && e.key !== SESSION_KEY) return
       if (loadSession() === null) {
         setSession(null)
-        setPage(isPengelolaRoute() ? 'pengelola-login' : 'login')
+        const isPengelola = parseRouteFromLocation(window.location).isPengelola
+        const target = isPengelola ? 'pengelola-login' : 'login'
+        setPage(target)
+        window.history.replaceState(null, '', getPathForPage(target))
       }
     }
     window.addEventListener('storage', onStorage)
     return () => window.removeEventListener('storage', onStorage)
   }, [])
 
-  const navigate = (nextPage) => {
-    if (nextPage === 'pengelola-login') {
-      window.history.replaceState(null, '', '#/pengelola')
-    } else if (nextPage === 'login' && isPengelolaRoute()) {
-      window.history.replaceState(null, '', '/')
+  const navigate = (nextPage, nextEventId = selectedEventId, { replace = false } = {}) => {
+    const targetPath = getPathForPage(nextPage, nextEventId)
+    const currentPath = `${window.location.pathname}${window.location.search}${window.location.hash}`
+    if (currentPath !== targetPath) {
+      if (replace) {
+        window.history.replaceState(null, '', targetPath)
+      } else {
+        window.history.pushState(null, '', targetPath)
+      }
     }
     setPage(nextPage)
     window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -278,12 +337,14 @@ export default function App() {
   const handleLogout = () => {
     const wasStudent = !session || session.role === 'student'
     clearSession()
+    clearCatalogFilters()
     setSession(null)
     setStudent(CURRENT_STUDENT)
     setQrTicket(null)
     setPrintTicket(null)
     setGlobalSearch('')
-    navigate(wasStudent ? 'login' : 'pengelola-login')
+    setCatalogMonth('November 2026')
+    navigate(wasStudent ? 'login' : 'pengelola-login', selectedEventId, { replace: true })
   }
 
   const toggleSave = (eventId) => {
@@ -299,12 +360,12 @@ export default function App() {
 
   const viewDetail = (eventId) => {
     setSelectedEventId(eventId)
-    navigate('detail')
+    navigate('detail', eventId)
   }
 
   const startRegister = (eventId) => {
     setSelectedEventId(eventId)
-    navigate('pendaftaran')
+    navigate('pendaftaran', eventId)
   }
 
   const completeRegistration = async (event, participantForm) => {
@@ -714,6 +775,12 @@ export default function App() {
             onToggleSave={toggleSave}
             onViewDetail={viewDetail}
             onSearchToCatalog={(kw, m) => {
+              const nextFilters = {
+                ...DEFAULT_CATALOG_FILTERS,
+                monthFilter: m || DEFAULT_CATALOG_FILTERS.monthFilter,
+                q: kw || '',
+              }
+              saveCatalogFilters(nextFilters)
               setGlobalSearch(kw)
               setCatalogMonth(m)
               navigate('katalog')
