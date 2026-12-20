@@ -123,15 +123,30 @@ export default function Navbar({
                     value={globalSearch}
                     onChange={(e) => onGlobalSearch && onGlobalSearch(e.target.value)}
                   />
+                  {globalSearch && (
+                    <button
+                      type="button"
+                      className="search-clear-btn"
+                      aria-label="Hapus kata kunci pencarian"
+                      onClick={() => onGlobalSearch && onGlobalSearch('')}
+                    >
+                      <CloseIcon size={13} />
+                    </button>
+                  )}
                 </form>
 
                 <button
                   type="button"
-                  className="icon-btn mobile-search-toggle"
-                  aria-label="Cari kegiatan"
+                  className={`icon-btn mobile-search-toggle ${globalSearch.trim() ? 'has-active' : ''}`}
+                  aria-label={
+                    globalSearch.trim()
+                      ? `Cari kegiatan (aktif: ${globalSearch.trim()})`
+                      : 'Cari kegiatan'
+                  }
                   onClick={() => setMobileSearchOpen((v) => !v)}
                 >
                   <SearchIcon size={19} />
+                  {globalSearch.trim() && <span className="filter-active-dot" />}
                 </button>
               </>
             )}
@@ -184,6 +199,16 @@ export default function Navbar({
                 value={globalSearch}
                 onChange={(e) => onGlobalSearch && onGlobalSearch(e.target.value)}
               />
+              {globalSearch && (
+                <button
+                  type="button"
+                  className="search-clear-btn"
+                  aria-label="Hapus kata kunci pencarian"
+                  onClick={() => onGlobalSearch && onGlobalSearch('')}
+                >
+                  <CloseIcon size={14} />
+                </button>
+              )}
               <button type="submit" className="btn btn-primary btn-sm">
                 Cari
               </button>

@@ -1,8 +1,30 @@
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import EventCard from '../../components/EventCard'
 import EventCardSkeleton from '../../components/EventCardSkeleton'
 import { SearchIcon, SlidersIcon, CloseIcon } from '../../components/Icons'
 import CustomSelect from '../../components/CustomSelect'
+import {
+  DEFAULT_CATALOG_FILTERS,
+  loadCatalogFilters,
+  parseCatalogFiltersFromSearch,
+  saveCatalogFilters,
+  syncCatalogUrl,
+} from '../../services/eventService'
+
+const CATEGORY_KEYS = ['Seminar', 'Workshop', 'Lomba']
+
+function resolveInitialFilters(initialMonth) {
+  const fromUrl = parseCatalogFiltersFromSearch(window.location.search)
+  if (fromUrl.hasParams) return fromUrl.filters
+
+  const fromSession = loadCatalogFilters()
+  if (fromSession) return fromSession
+
+  return {
+    ...DEFAULT_CATALOG_FILTERS,
+    monthFilter: initialMonth || DEFAULT_CATALOG_FILTERS.monthFilter,
+  }
+}
 
 export default function KatalogPage({
   events,
@@ -17,17 +39,29 @@ export default function KatalogPage({
   onGlobalSearch,
   initialMonth = 'November 2026',
 }) {
-  const [activeTab, setActiveTab] = useState('Semua Acara')
-  const [sortBy, setSortBy] = useState('deadline')
-  const [skpiFilter, setSkpiFilter] = useState('skpi')
-  const [selectedCats, setSelectedCats] = useState({
-    Seminar: true,
-    Workshop: true,
-    Lomba: true,
-  })
-  const [monthFilter, setMonthFilter] = useState(initialMonth)
-  const [onlyAvailable, setOnlyAvailable] = useState(true)
+  const [initialFilters] = useState(() => resolveInitialFilters(initialMonth))
+
+  const [activeTab, setActiveTab] = useState(initialFilters.activeTab)
+  const [sortBy, setSortBy] = useState(initialFilters.sortBy)
+  const [skpiFilter, setSkpiFilter] = useState(initialFilters.skpiFilter)
+  const [selectedCats, setSelectedCats] = useState(initialFilters.selectedCats)
+  const [monthFilter, setMonthFilter] = useState(initialFilters.monthFilter)
+  const [onlyAvailable, setOnlyAvailable] = useState(initialFilters.onlyAvailable)
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false)
+
+  useEffect(() => {
+    const snapshot = {
+      activeTab,
+      sortBy,
+      skpiFilter,
+      selectedCats,
+      monthFilter,
+      onlyAvailable,
+      q: globalSearch || '',
+    }
+    saveCatalogFilters(snapshot)
+    syncCatalogUrl(snapshot)
+  }, [activeTab, sortBy, skpiFilter, selectedCats, monthFilter, onlyAvailable, globalSearch])
 
   const publishedEvents = useMemo(
     () => events.filter((ev) => ev.status === 'Dipublikasikan'),
@@ -35,23 +69,42 @@ export default function KatalogPage({
   )
 
   const hasCustomFilter =
+    activeTab !== 'Semua Acara' ||
     skpiFilter !== 'skpi' ||
     !selectedCats.Seminar ||
     !selectedCats.Workshop ||
     !selectedCats.Lomba ||
     monthFilter !== 'November 2026' ||
-    !onlyAvailable
+    !onlyAvailable ||
+    sortBy !== 'deadline'
+
+  const handleSelectTab = (tab) => {
+    setActiveTab(tab)
+    if (tab === 'Semua Acara') {
+      setSelectedCats({ Seminar: true, Workshop: true, Lomba: true })
+    } else {
+      setSelectedCats({
+        Seminar: tab === 'Seminar',
+        Workshop: tab === 'Workshop',
+        Lomba: tab === 'Lomba',
+      })
+    }
+  }
 
   const toggleCat = (key) => {
-    setSelectedCats((prev) => ({ ...prev, [key]: !prev[key] }))
+    const nextCats = { ...selectedCats, [key]: !selectedCats[key] }
+    setSelectedCats(nextCats)
+    const checked = CATEGORY_KEYS.filter((cat) => nextCats[cat])
+    setActiveTab(checked.length === 1 ? checked[0] : 'Semua Acara')
   }
 
   const resetFilters = () => {
-    setActiveTab('Semua Acara')
-    setSkpiFilter('skpi')
-    setSelectedCats({ Seminar: true, Workshop: true, Lomba: true })
-    setMonthFilter('November 2026')
-    setOnlyAvailable(true)
+    setActiveTab(DEFAULT_CATALOG_FILTERS.activeTab)
+    setSortBy(DEFAULT_CATALOG_FILTERS.sortBy)
+    setSkpiFilter(DEFAULT_CATALOG_FILTERS.skpiFilter)
+    setSelectedCats({ ...DEFAULT_CATALOG_FILTERS.selectedCats })
+    setMonthFilter(DEFAULT_CATALOG_FILTERS.monthFilter)
+    setOnlyAvailable(DEFAULT_CATALOG_FILTERS.onlyAvailable)
     if (onGlobalSearch) onGlobalSearch('')
     setMobileFilterOpen(false)
   }
@@ -77,6 +130,8 @@ export default function KatalogPage({
       return a.deadlineOrder - b.deadlineOrder
     })
   }, [publishedEvents, skpiFilter, activeTab, selectedCats, monthFilter, onlyAvailable, globalSearch, sortBy])
+
+  const trimmedSearch = (globalSearch || '').trim()
 
   const renderFilterFields = (isDrawer = false) => (
     <>
@@ -175,7 +230,9 @@ export default function KatalogPage({
             <button
               type="button"
               className="btn btn-primary btn-block"
-              onClick={() => setActiveTab('Semua Acara')}
+              onClick={() => {
+                document.querySelector('.catalog-main')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+              }}
             >
               Terapkan Filter
             </button>
@@ -193,7 +250,7 @@ export default function KatalogPage({
                   key={tab}
                   type="button"
                   className={`pill-chip ${activeTab === tab ? 'active' : ''}`}
-                  onClick={() => setActiveTab(tab)}
+                  onClick={() => handleSelectTab(tab)}
                 >
                   {tab}
                 </button>
@@ -223,6 +280,26 @@ export default function KatalogPage({
                 ]}
               />
             </div>
+
+            {trimmedSearch && (
+              <div className="catalog-active-search-bar" role="status" aria-live="polite">
+                <span className="catalog-active-search-label">
+                  <SearchIcon size={14} />
+                  <span>
+                    Pencarian aktif: <strong>&ldquo;{trimmedSearch}&rdquo;</strong> ({filteredEvents.length} hasil)
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  className="catalog-search-clear-chip"
+                  onClick={() => onGlobalSearch && onGlobalSearch('')}
+                  aria-label={`Hapus kata kunci pencarian ${trimmedSearch}`}
+                >
+                  <span>Hapus</span>
+                  <CloseIcon size={13} />
+                </button>
+              </div>
+            )}
           </div>
 
           {isLoadingEvents ? (
@@ -275,8 +352,8 @@ export default function KatalogPage({
                 <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--color-text-muted)' }}>
                   FILTER AKTIF:
                 </span>
-                {globalSearch && (
-                  <span className="badge badge-red">Kata kunci: &quot;{globalSearch}&quot;</span>
+                {trimmedSearch && (
+                  <span className="badge badge-red">Kata kunci: &quot;{trimmedSearch}&quot;</span>
                 )}
                 <span className="badge badge-blue">Bulan: {monthFilter}</span>
                 <span className="badge badge-green">
@@ -336,10 +413,7 @@ export default function KatalogPage({
               <button
                 type="button"
                 className="btn btn-primary"
-                onClick={() => {
-                  setActiveTab('Semua Acara')
-                  setMobileFilterOpen(false)
-                }}
+                onClick={() => setMobileFilterOpen(false)}
               >
                 Terapkan Filter
               </button>
