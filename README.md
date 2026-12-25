@@ -1,8 +1,8 @@
-# UNTAG Event Hub — Portal Kegiatan & Navigasi SKPI (Modul 9)
+# UNTAG Event Hub — Portal Kegiatan & Navigasi SKPI
 
-Aplikasi web interaktif dua arah (*Read & Write*) berbasis **React + Vite** untuk manajemen kegiatan kemahasiswaan dan pelacakan poin SKPI di **Universitas 17 Agustus 1945 Surabaya (UNTAG Surabaya)** — Kelompok 9.
+Aplikasi web interaktif dua arah (*Read & Write*) berbasis **React + Vite** untuk manajemen kegiatan kemahasiswaan, pendaftaran acara, dan pelacakan poin SKPI di **Universitas 17 Agustus 1945 Surabaya (UNTAG Surabaya)** — Kelompok 9.
 
-Pada **Modul 9**, aplikasi hasil Modul 8 diuji langsung oleh mahasiswa di luar kelompok (*usability testing* pada live web menggunakan **Microsoft Clarity**), lalu diperbaiki melalui sprint perbaikan kode pada branch `fix/usability-iteration`.
+Aplikasi ini dikembangkan secara bertahap mulai dari **Modul 7–8** (Design System, Data Dinamis, Form & UX States), **Modul 9** (Usability Testing dengan **Microsoft Clarity** dan sprint perbaikan pada branch `fix/usability-iteration`), hingga integrasi **Backend & Database Supabase** pada branch `feat/database` (PostgreSQL REST API, Row Level Security, penyimpanan pendaftaran peserta, pengajuan acara, dan unggah poster acara).
 
 ## Tautan Publik & Deliverables
 - **Link Live Web (Produksi):**
@@ -11,7 +11,8 @@ Pada **Modul 9**, aplikasi hasil Modul 8 diuji langsung oleh mahasiswa di luar k
 - **Repositori GitHub Publik:** `https://github.com/seraphicbreeze/kelompok9-modul6`
 - **Desain Figma Modul 5:** `https://www.figma.com/design/CrxuLupieVYeY0IBiITx0b/UIUX-VINIX7-KELOMPOK-9?node-id=295-3451&t=WSypj73wZHL3r1r3-1`
 - **Alat Tracker:** Microsoft Clarity (skrip terpasang di `index.html`)
-- **Branch Perbaikan:** `fix/usability-iteration`
+- **Branch Perbaikan (Modul 9):** `fix/usability-iteration`
+- **Branch Backend & Database:** `feat/database`
 - **GitHub Issues:** [#6](https://github.com/seraphicbreeze/kelompok9-modul6/issues/6) · [#7](https://github.com/seraphicbreeze/kelompok9-modul6/issues/7) · [#8](https://github.com/seraphicbreeze/kelompok9-modul6/issues/8)
 - **Pull Request:** [#9](https://github.com/seraphicbreeze/kelompok9-modul6/pull/9) (`Fixes #6`, `Fixes #7`, `Fixes #8`)
 
@@ -27,24 +28,48 @@ Aplikasi ini memiliki **dua portal terpisah** dalam satu basis kode (*codebase*)
      - Sebanyak 15 mahasiswa (13 kandidat penguji dan 2 anggota kelompok) sudah terdaftar di `STUDENT_DIRECTORY` (`src/data/mockData.js`). Mahasiswa di luar daftar tetap bisa masuk memakai NBI masing-masing melalui fungsi `resolveStudentByIdentifier`.
      - Untuk menguji validasi error *real-time*, masukkan **NBI 9 digit** seperti `146200070` atau kolom kosong — pesan peringatan merah otomatis muncul di bawah kolom dan tombol **Masuk** dinonaktifkan.
    - **Beranda & Katalog Kegiatan (`03_Beranda`, `04_Katalog`, `05_Katalog_Kosong`):**
-     - Data kegiatan ditarik secara asinkron (`fetch('/data/events.json')`) dengan animasi **Loading Skeleton**.
+     - Data kegiatan ditarik secara asinkron dari **Supabase PostgreSQL REST API** (dengan *graceful fallback* ke `/data/events.json` dan cache `localStorage`) serta animasi **Loading Skeleton**.
      - Gunakan kolom pencarian, tab kategori (`Semua Acara`, `Seminar`, `Workshop`, `Lomba`), filter status SKPI, bulan pelaksanaan, dan kuota. Jika hasil pencarian kosong, **Empty State** tampil lengkap dengan tombol **Reset Filter & Tampilkan Semua Kegiatan**.
-     - **(Baru, Modul 9)** Status filter katalog tersimpan pada URL (contoh: `?category=workshop`), sehingga tetap bertahan saat halaman di-*refresh* atau saat kembali dari halaman detail acara.
-     - **(Baru, Modul 9)** Kata kunci pencarian aktif ditampilkan sebagai *chip* di atas daftar kegiatan (terutama pada tampilan mobile) beserta tombol hapus cepat **(×)**.
+     - **(Modul 9)** Status filter katalog tersimpan pada URL (contoh: `?category=workshop`), sehingga tetap bertahan saat halaman di-*refresh* atau saat kembali dari halaman detail acara.
+     - **(Modul 9)** Kata kunci pencarian aktif ditampilkan sebagai *chip* di atas daftar kegiatan (terutama pada tampilan mobile) beserta tombol hapus cepat **(×)**.
      - Untuk menguji **Error State**, buka URL dengan parameter `?error=1` (contoh: `http://localhost:5173/?error=1`) untuk melihat pesan gangguan koneksi beserta tombol **Coba Lagi**.
    - **Formulir Pendaftaran 3 Langkah (`06_Detail_Acara` → `07` → `08` → `09_Sukses_ETiket`):**
      - Pilih salah satu kegiatan (misalnya *Workshop Cyber Security & Cloud*) → klik **Daftar Sekarang**.
      - Uji validasi `.trim()` dan pesan error *inline* di bawah kolom Nama, NBI 10 digit, Fakultas, Program Studi, dan Email.
-     - Pada langkah konfirmasi, klik **Kirim Pendaftaran** — tombol terkunci dan berubah menjadi **`Mengirim...`**, **Toast Notification** muncul, kuota berkurang otomatis, dan **E-Tiket QR** tersimpan permanen di `localStorage` (`Riwayat Tiket`) meskipun halaman di-*refresh*.
+     - Pada langkah konfirmasi, klik **Kirim Pendaftaran** — tombol terkunci dan berubah menjadi **`Mengirim...`**, data pendaftaran tersimpan ke tabel **`registrations`** di Supabase, **Toast Notification** muncul, kuota berkurang otomatis, dan **E-Tiket QR** tersimpan di `localStorage` (`Riwayat Tiket`).
 
 2. **Portal Pengelola — Admin PKA & Pengurus HIMA/BEM (`/pengelola`)**
    - Akses langsung melalui URL `/pengelola` (sengaja dipisahkan dari antarmuka mahasiswa).
    - Masukkan email valid (contoh: `admin.pka@untag-sby.ac.id`) dan kata sandi minimal 4 karakter, lalu pilih **Masuk sebagai Admin (PKA)** atau **Masuk sebagai Pengurus (HIMA/BEM)**.
-   - **Alur Pengajuan & Persetujuan Dua Arah:**
-     1. Masuk sebagai **Pengurus (HIMA/BEM)** → buka formulir **Pengajuan Acara Baru** di bagian bawah halaman, isi data dengan valid, dan klik **Kirim untuk Persetujuan Admin** (tombol terkunci menjadi `Mengirim...` + muncul Toast).
+   - **Alur Pengajuan, Upload Poster & Persetujuan Dua Arah:**
+     1. Masuk sebagai **Pengurus (HIMA/BEM)** → buka formulir **Pengajuan Acara Baru** di bagian bawah halaman, isi data dengan valid, unggah **Poster Acara** (JPG/PNG/WebP, maks. 2 MB), dan klik **Kirim untuk Persetujuan Admin**. File poster otomatis diunggah ke **Supabase Storage (`posters`)** dan data acara baru tersimpan ke tabel **`events`** di Supabase dengan status `Menunggu`.
      2. Keluar dan masuk sebagai **Admin (PKA)** → tinjau pengajuan baru pada **Antrean Persetujuan Acara**, klik **Setujui** (atau **Tolak** dengan alasan wajib yang tervalidasi), lalu cek pencatatan otomatisnya pada **Jejak Audit Sistem**.
    - **Simulasi Scan QR Check-in (`Scan QR Check-in`):**
      - Klik tombol **Simulasi Scan Valid (Pinkan)** (`#UNTAG-2026-0902`) untuk mencatat kehadiran pertama kali, atau klik **Simulasi Scan Ganda** (`#UNTAG-2026-0891`) untuk menguji penolakan tiket yang sudah pernah dipindai.
+
+---
+
+## Arsitektur Backend, Database & Keamanan (Supabase)
+
+1. **Layanan & Region Database:**
+   - Menggunakan **Supabase (PostgreSQL)** pada region **Asia-Pacific / Southeast Asia (Singapore — `ap-southeast-1`)** agar latensi akses dari Indonesia cepat dan stabil tanpa *cold start* per permintaan.
+   - Dipanggil menggunakan `fetch()` langsung ke **REST API Supabase** (tanpa ketergantungan SDK besar) guna menjaga ukuran *bundle* JavaScript dan skor performa Lighthouse tetap optimal.
+
+2. **Struktur Tabel & Storage:**
+   - **`public.events`:** Menyimpan daftar seluruh kegiatan (35 kolom + kolom `posterUrl` untuk tautan gambar poster).
+   - **`public.registrations`:** Menyimpan data pendaftaran peserta (`id`, `ticketCode`, `eventId`, `eventTitle`, `participant`, `createdAt`).
+   - **Storage Bucket `posters`:** Bucket publik khusus gambar poster kegiatan dengan pembatasan tipe file (`image/jpeg`, `image/png`, `image/webp`) dan batas ukuran maksimal **2 MB**.
+
+3. **Keamanan Data (Row Level Security & `.env`):**
+   - **Row Level Security (RLS)** diaktifkan pada tabel `events` dan `registrations`, disertai pembatasan hak akses `GRANT`:
+     - `events`: `SELECT`, `INSERT`, dan `UPDATE` terbatas untuk peran `anon` (tanpa hak `DELETE` publik).
+     - `registrations`: `SELECT` dan `INSERT` untuk peran `anon` (tanpa `UPDATE`/`DELETE` publik).
+     - Bucket `posters`: pembatasan unggah hanya ke `bucket_id = 'posters'`, tipe MIME gambar, dan maksimal 2 MB.
+   - Kredensial frontend hanya menggunakan **Project URL** (`VITE_SUPABASE_URL`) dan **Publishable / Anon Key** (`VITE_SUPABASE_ANON_KEY`) — **bukan** Secret/Service Role key.
+   - File `.env` dan `.env.local` dikecualikan lewat `.gitignore`, sedangkan variabel produksi disimpan di **Vercel → Settings → Environment Variables**.
+
+4. **Keandalan (*Graceful Fallback* & Cache):**
+   - Layanan `src/services/eventService.js` tetap mempertahankan cache `localStorage` (`untag_event_hub_v8_*`) dan *fallback* otomatis ke `public/data/events.json` apabila variabel `.env` belum tersedia atau koneksi internet terganggu.
 
 ---
 
@@ -76,9 +101,7 @@ Tiga metrik sederhana digunakan: **Task Success Rate** (mulus = 100%, sempat nya
 - Rekaman P1 dan P2 tidak tertangkap pelacak akibat pengaturan privasi perangkat/peramban, tetapi penyelesaian tugas tetap terkonfirmasi lewat *screenshot* E-Tiket QR.
 - Rekaman Clarity: [P3](https://clarity.microsoft.com/shared/recording/11ef82e8-c447-4354-8ffb-c1195831961c) · [P4](https://clarity.microsoft.com/shared/recording/62c7cb92-6af5-4a3c-b849-11a43c02c31f)
 
-### 4. Temuan & GitHub Issues
-Klasifikasi keparahan mengikuti Brief Modul 9: **Kritis/Mayor**, **Minor**, dan **Kosmetik**.
-
+### 4. Temuan & GitHub Issues (Modul 9)
 | Issue | Temuan | Keparahan | Berkas Diubah |
 | :-- | :-- | :-- | :-- |
 | [#6](https://github.com/seraphicbreeze/kelompok9-modul6/issues/6) | Kartu ilustrasi statis di hero Beranda menyerupai widget interaktif dan memicu *dead clicks* (25% dari 12 sesi); teks "Sisa 20 Kursi" tidak sinkron dengan status kegiatan. | Minor | `BerandaPage.jsx`, `global.css` |
@@ -90,73 +113,23 @@ Klasifikasi keparahan mengikuti Brief Modul 9: **Kritis/Mayor**, **Minor**, dan 
 - **Issue #7:** Status filter (kategori, bulan, status SKPI, kuota) disimpan pada URL *query parameters* sehingga tetap bertahan saat *refresh* maupun kembali dari halaman detail.
 - **Issue #8:** Kata kunci pencarian aktif ditampilkan sebagai *chip* beserta jumlah hasil di tampilan mobile, dilengkapi tombol hapus cepat (×).
 
-Seluruh perbaikan dikerjakan pada branch `fix/usability-iteration`, digabungkan ke `main` lewat Pull Request #9, lalu diverifikasi setelah deploy ulang di Vercel. Tangkapan layar *before vs after* lengkap tersedia pada laporan PDF Modul 9.
+Seluruh perbaikan Modul 9 dikerjakan pada branch `fix/usability-iteration`, digabungkan ke `main` lewat Pull Request #9, lalu diverifikasi setelah deploy ulang di Vercel.
 
 ---
 
 ## Arsitektur Data Dinamis, Form & UX States (Modul 8)
 
-### 1. Sumber Data Dinamis & Persistensi (`src/services/eventService.js`)
-- **Dataset JSON Asinkron (`public/data/events.json`):** Seluruh daftar kegiatan dimuat secara dinamis menggunakan `fetch('/data/events.json')` dan dirender melalui komponen tunggal `EventCard.jsx` dengan `.map()` tanpa *hardcode* kartu berulang.
-- **Dukungan Endpoint Eksternal Opsional:** Jika variabel `VITE_API_BASE_URL` diisi pada `.env.local`, layanan otomatis mengarahkan operasi `GET` dan `POST` ke REST API eksternal (seperti MockAPI.io).
-- **Persistensi `localStorage` Terstruktur:** Seluruh pendaftaran tiket, sisa kuota, daftar favorit, pengajuan acara HIMA, status persetujuan Admin, hasil scan QR, dan jejak audit disimpan pada `localStorage` (`untag_event_hub_v8_*`) serta dapat diatur ulang melalui tombol **Reset Data Simulasi** di halaman **Profil**.
-
-### 2. Validasi, Sanitasi & Keamanan `.env`
-- Seluruh formulir menerapkan sanitasi `.trim()`, pengecekan format NBI 10 digit, format email, angka, dan tautan URL (`http://` / `https://`) dengan pesan error merah tepat di bawah kolom bermasalah (`noValidate`).
-- Seluruh tombol submit memiliki *state* pengiriman (`disabled` + spinner + teks **`Mengirim...`**) untuk mencegah pengiriman ganda (*double submit*).
-- File `.env` dan `.env.local` dikecualikan melalui `.gitignore`, sedangkan `.env.example` disediakan sebagai template aman di repositori publik.
-
-### 3. Kelengkapan UX States
-- **Loading State:** Komponen `EventCardSkeleton.jsx` dengan animasi *shimmer* saat data dimuat serta indikator `Mengirim...` pada tombol formulir.
-- **Empty State:** Tampilan informatif dengan ringkasan filter aktif dan tombol **Reset Filter** saat pencarian/filter katalog tidak menemukan hasil.
-- **Error State:** Penanganan `try / catch` saat `fetch()` gagal dengan kartu error ramah pengguna dan tombol **Coba Lagi**.
-- **Toast Notification:** Komponen `ToastContainer.jsx` menggantikan seluruh `alert()` / `confirm()` bawaan browser.
+1. **Sumber Data & Persistensi (`src/services/eventService.js`):** Menggunakan REST API Supabase sebagai sumber utama dengan *fallback* ke `public/data/events.json` dan `localStorage` (`untag_event_hub_v8_*`), serta opsi reset melalui tombol **Reset Data Simulasi** di halaman **Profil**.
+2. **Validasi & Sanitasi:** Seluruh formulir menerapkan `.trim()`, validasi format NBI 10 digit, email, tautan URL (`http://`/`https://`), validasi file poster (JPG/PNG/WebP, maks. 2 MB), dan status tombol **`Mengirim...`** untuk mencegah *double submit*.
+3. **Kelengkapan UX States:** `EventCardSkeleton.jsx` (Loading State), Empty State katalog dengan tombol **Reset Filter**, Error State dengan penanganan `try/catch` + tombol **Coba Lagi**, serta `ToastContainer.jsx`.
 
 ---
 
 ## Alur Git Branch, Pull Request & Deployment
 
-1. **Kerja pada Branch Perbaikan (`fix/usability-iteration`):**
+1. **Kerja pada Branch Fitur (`feat/database`):**
    ```bash
-   git checkout -b fix/usability-iteration
+   git checkout -b feat/database
    git add .
-   git commit -m "fix(modul-9): perbaikan hero beranda, persistensi filter katalog, dan indikator pencarian mobile"
-   git push -u origin fix/usability-iteration
-   ```
-2. **Pull Request ke `main`:** Buat **Pull Request** dari `fix/usability-iteration` menuju `main` dengan menautkan Issue (`Fixes #6`, `Fixes #7`, `Fixes #8`), tinjau perubahan, lalu klik **Merge Pull Request**.
-3. **Deploy Produksi:** Repositori GitHub terhubung ke **Vercel** (konfigurasi SPA pada `vercel.json`), sehingga setiap *merge* ke `main` otomatis di-*deploy* ulang.
-
-## Cara Menjalankan Proyek Secara Lokal
-
-1. Pastikan **Node.js** (v18+) sudah terpasang.
-2. Pasang dependensi dan jalankan server lokal:
-   ```bash
-   npm install
-   npm run dev
-   ```
-3. Buka alamat lokal yang muncul di terminal (biasanya `http://localhost:5173`).
-
----
-
-## Kontribusi Anggota Kelompok
-| Nama Anggota | NBI / NIM | Peran & Kontribusi |
-| :--- | :--- | :--- |
-| Evania Junia Amanda | 1462400170 | Design System, Implementasi React + Vite, Data Dinamis, Validasi Form & UX States, pemasangan Microsoft Clarity, dan sprint perbaikan kode Modul 9. |
-| Pinkan Dea Sastri Yuliana | 1462400153 | Melakukan pengujian fitur aplikasi, mengelola pengujian pengguna (WhatsApp), melengkapi dokumentasi, dan menyusun laporan akhir PDF. |
-
----
-
-## Log Prompt AI & Catatan Perbaikan Manual
-
-### Log Prompt AI (Modul 7 & Modul 8)
-1. **Fondasi Design System & 19 Layar (Modul 7):** *"Bangun aplikasi React + Vite untuk UNTAG Event Hub berdasarkan 19 layar Figma dengan palet merah kampus #B40000, tipografi Inter, Portal Mahasiswa, Portal Pengelola (Admin PKA & Pengurus HIMA), dan navigasi responsif mobile drawer."*
-2. **Pemisahan Rute Portal & Data Dinamis JSON (Modul 8):** *"Pisahkan akses Portal Pengelola ke rute #/pengelola agar tidak muncul di halaman mahasiswa, pindahkan daftar acara ke public/data/events.json, dan buat layanan fetch asinkron dengan persistensi localStorage."*
-3. **UX States Lengkap (Modul 8):** *"Tambahkan komponen EventCardSkeleton dengan animasi shimmer, penanganan try/catch dengan kartu Error State + tombol Coba Lagi, tombol Reset pada Empty State katalog, serta ToastContainer untuk menggantikan alert() bawaan browser."*
-4. **Validasi Form Inline, Sanitasi `.trim()`, & Status `Mengirim...` (Modul 8):** *"Tambahkan validasi .trim() dan pesan error tepat di bawah setiap kolom input pada seluruh formulir (Login, Pendaftaran 3 Langkah, Profil, Pengajuan Acara HIMA, Modal Admin & Pengurus, serta Verifikasi Manual Scan QR) beserta penguncian tombol dan teks 'Mengirim...' saat submit."*
-
-### Catatan Perbaikan Manual
-- Membersihkan komponen `EventCard.jsx` dari ikon centang berlebih pada *badge* status `Sudah Terdaftar` serta menghapus *unused import* `CheckIcon` agar tampilan kartu kegiatan lebih minimalis.
-- Menambahkan kelas `.textarea-input.input-has-error` pada `src/styles/global.css` agar *border* merah konsisten pada kolom `textarea` modal penolakan acara dan perubahan status manual peserta.
-- Menyelaraskan penamaan acara, sisa kuota, dan format NBI 10 digit (`1462400170`) di seluruh layar Portal Mahasiswa dan Portal Pengelola.
-- **(Modul 9)** Mengurutkan skenario uji: Tugas 1 dimulai dari Filter, lalu Tugas 2 menguji Pencarian ke *Workshop Cyber Security & Cloud* yang masih berstatus *Kuota Tersedia*. Hal ini dilakukan karena pada uji coba awal ditemukan kata kunci pencarian dari Beranda masih tertinggal saat berpindah ke Katalog, serta dua kegiatan lain sudah berstatus *Terdaftar*.
-- **(Modul 9)** Menyiapkan 15 akun mahasiswa pada `STUDENT_DIRECTORY` agar penguji dapat langsung login memakai NBI masing-masing dan kata sandi `1234`.
+   git commit -m "feat: integrate supabase events, registrations, and poster upload"
+   git push -u origin feat/database
