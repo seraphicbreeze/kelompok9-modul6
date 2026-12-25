@@ -593,6 +593,7 @@ export default function App() {
       submittedDate: 'Hari ini',
       waLink: form.waLink,
       driveLink: form.driveLink,
+      posterUrl: form.posterUrl || '',
       description: 'Pengajuan kegiatan baru dari HIMA Teknik Informatika.',
       terms: ['Terbuka untuk seluruh mahasiswa aktif UNTAG Surabaya (wajib NBI 10 digit).'],
     }

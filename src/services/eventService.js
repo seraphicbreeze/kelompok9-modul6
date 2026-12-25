@@ -52,8 +52,28 @@ export function clearSession() {
 }
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/$/, '')
+const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL || '')
+  .trim()
+  .replace(/\/rest\/v1\/?$/, '')
+  .replace(/\/$/, '')
+const SUPABASE_ANON_KEY = (import.meta.env.VITE_SUPABASE_ANON_KEY || '').trim()
+const HAS_SUPABASE = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY)
+
+function getSupabaseHeaders() {
+  const headers = {
+    apikey: SUPABASE_ANON_KEY,
+    Accept: 'application/json',
+  }
+  if (SUPABASE_ANON_KEY.startsWith('eyJ')) {
+    headers.Authorization = `Bearer ${SUPABASE_ANON_KEY}`
+  }
+  return headers
+}
 
 export function getDataSourceLabel() {
+  if (HAS_SUPABASE) {
+    return 'Supabase PostgreSQL (REST API) + localStorage'
+  }
   return API_BASE_URL
     ? `REST API (${API_BASE_URL}) + localStorage`
     : 'JSON Asinkron (/data/events.json) + localStorage'
@@ -89,11 +109,23 @@ function wait(ms) {
   return new Promise((resolve) => window.setTimeout(resolve, ms))
 }
 
-export async function fetchEventsAsync({ simulateError = false } = {}) {
-  await wait(550)
-
-  if (simulateError) {
-    throw new Error('Simulasi gangguan koneksi server saat mengambil daftar kegiatan.')
+async function fetchRemoteEvents() {
+  if (HAS_SUPABASE) {
+    try {
+      const response = await fetch(`${SUPABASE_URL}/rest/v1/events?select=*&order=deadlineOrder.asc`, {
+        headers: getSupabaseHeaders(),
+      })
+      if (!response.ok) {
+        throw new Error(`Supabase HTTP ${response.status}`)
+      }
+      const rows = await response.json()
+      if (Array.isArray(rows) && rows.length > 0) {
+        return rows
+      }
+      throw new Error('Data dari Supabase kosong.')
+    } catch (supabaseErr) {
+      console.warn('Gagal mengambil data dari Supabase, beralih ke cadangan lokal:', supabaseErr)
+    }
   }
 
   const endpoint = API_BASE_URL ? `${API_BASE_URL}/events` : '/data/events.json'
@@ -105,7 +137,19 @@ export async function fetchEventsAsync({ simulateError = false } = {}) {
     throw new Error(`Gagal memuat data kegiatan (HTTP ${response.status}).`)
   }
 
-  const remoteEvents = await response.json()
+  return await response.json()
+}
+
+export async function fetchEventsAsync({ simulateError = false } = {}) {
+  if (!HAS_SUPABASE) {
+    await wait(550)
+  }
+
+  if (simulateError) {
+    throw new Error('Simulasi gangguan koneksi server saat mengambil daftar kegiatan.')
+  }
+
+  const remoteEvents = await fetchRemoteEvents()
   if (!Array.isArray(remoteEvents)) {
     throw new Error('Format data kegiatan dari server tidak valid.')
   }
@@ -127,7 +171,63 @@ export async function fetchEventsAsync({ simulateError = false } = {}) {
   return remoteEvents
 }
 
+export async function uploadPosterAsync(file) {
+  if (!file) return ''
+
+  const allowedTypes = ['image/jpeg', 'image/png', 'image/webp']
+  if (!allowedTypes.includes(file.type)) {
+    throw new Error('Format poster harus JPG, PNG, atau WebP.')
+  }
+  if (file.size > 2 * 1024 * 1024) {
+    throw new Error('Ukuran file poster maksimal 2 MB.')
+  }
+  if (!HAS_SUPABASE) {
+    throw new Error('Konfigurasi Supabase belum tersedia untuk unggah poster.')
+  }
+
+  const ext = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg'
+  const fileName = `poster-${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`
+
+  const response = await fetch(`${SUPABASE_URL}/storage/v1/object/posters/${fileName}`, {
+    method: 'POST',
+    headers: {
+      ...getSupabaseHeaders(),
+      'Content-Type': file.type,
+    },
+    body: file,
+  })
+
+  if (!response.ok) {
+    const errText = await response.text().catch(() => '')
+    throw new Error(`Gagal mengunggah poster (HTTP ${response.status}). ${errText}`)
+  }
+
+  return `${SUPABASE_URL}/storage/v1/object/public/posters/${fileName}`
+}
+
 export async function postRegistrationAsync(payload) {
+  if (HAS_SUPABASE) {
+    try {
+      const response = await fetch(`${SUPABASE_URL}/rest/v1/registrations`, {
+        method: 'POST',
+        headers: {
+          ...getSupabaseHeaders(),
+          'Content-Type': 'application/json',
+          Prefer: 'return=representation',
+        },
+        body: JSON.stringify(payload),
+      })
+      if (!response.ok) {
+        throw new Error(`Supabase HTTP ${response.status}`)
+      }
+      const rows = await response.json()
+      return Array.isArray(rows) ? rows[0] : rows
+    } catch (err) {
+      console.warn('Gagal menyimpan pendaftaran ke Supabase, memakai penyimpanan lokal:', err)
+      return { ok: true, savedAt: new Date().toISOString(), fallback: true, ...payload }
+    }
+  }
+
   await wait(650)
 
   if (API_BASE_URL) {
@@ -146,6 +246,28 @@ export async function postRegistrationAsync(payload) {
 }
 
 export async function postHimaEventAsync(payload) {
+  if (HAS_SUPABASE) {
+    try {
+      const response = await fetch(`${SUPABASE_URL}/rest/v1/events`, {
+        method: 'POST',
+        headers: {
+          ...getSupabaseHeaders(),
+          'Content-Type': 'application/json',
+          Prefer: 'return=representation',
+        },
+        body: JSON.stringify(payload),
+      })
+      if (!response.ok) {
+        throw new Error(`Supabase HTTP ${response.status}`)
+      }
+      const rows = await response.json()
+      return Array.isArray(rows) ? rows[0] : rows
+    } catch (err) {
+      console.warn('Gagal menyimpan pengajuan acara ke Supabase, memakai penyimpanan lokal:', err)
+      return { ok: true, createdAt: new Date().toISOString(), fallback: true, ...payload }
+    }
+  }
+
   await wait(650)
 
   if (API_BASE_URL) {

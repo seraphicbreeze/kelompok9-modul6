@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react'
-import { SearchIcon , AlertCircleIcon } from '../../components/Icons'
+import { SearchIcon, AlertCircleIcon } from '../../components/Icons'
+import { uploadPosterAsync } from '../../services/eventService'
 
 function validateProposalForm(form) {
   const errors = {}
@@ -50,6 +51,9 @@ export default function OrgKelolaAcaraPage({
   const [formNotice, setFormNotice] = useState('')
   const [touched, setTouched] = useState({})
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [posterFile, setPosterFile] = useState(null)
+  const [posterPreview, setPosterPreview] = useState('')
+  const [posterError, setPosterError] = useState('')
   const [form, setForm] = useState({
     title: '',
     scheduleLocation: '',
@@ -85,6 +89,43 @@ export default function OrgKelolaAcaraPage({
     setTouched((prev) => ({ ...prev, [field]: true }))
   }
 
+  const handlePosterChange = (e) => {
+    const file = e.target.files?.[0]
+    setPosterError('')
+
+    if (!file) {
+      if (posterPreview) URL.revokeObjectURL(posterPreview)
+      setPosterFile(null)
+      setPosterPreview('')
+      return
+    }
+
+    const allowed = ['image/jpeg', 'image/png', 'image/webp']
+    if (!allowed.includes(file.type)) {
+      setPosterError('Format poster harus JPG, PNG, atau WebP.')
+      e.target.value = ''
+      return
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      setPosterError('Ukuran file poster maksimal 2 MB.')
+      e.target.value = ''
+      return
+    }
+
+    if (posterPreview) URL.revokeObjectURL(posterPreview)
+    setPosterFile(file)
+    setPosterPreview(URL.createObjectURL(file))
+  }
+
+  const clearPoster = () => {
+    if (posterPreview) URL.revokeObjectURL(posterPreview)
+    setPosterFile(null)
+    setPosterPreview('')
+    setPosterError('')
+    const input = document.getElementById('hima-poster')
+    if (input) input.value = ''
+  }
+
   const handleSubmit = async (e) => {
     e.preventDefault()
     setTouched({
@@ -94,16 +135,22 @@ export default function OrgKelolaAcaraPage({
       waLink: true,
       driveLink: true,
     })
-    if (!isFormValid || isSubmitting) return
+    if (!isFormValid || isSubmitting || posterError) return
 
     setIsSubmitting(true)
     try {
+      let posterUrl = ''
+      if (posterFile) {
+        posterUrl = await uploadPosterAsync(posterFile)
+      }
+
       const sanitized = {
         title: form.title.trim(),
         scheduleLocation: form.scheduleLocation.trim(),
         quotaSkpi: form.quotaSkpi.trim(),
         waLink: form.waLink.trim(),
         driveLink: form.driveLink.trim(),
+        posterUrl,
       }
       await onSubmitNewEvent(sanitized)
       setFormNotice('Pengajuan acara dikirim ke antrean persetujuan Admin PKA.')
@@ -114,7 +161,10 @@ export default function OrgKelolaAcaraPage({
         waLink: '',
         driveLink: '',
       })
+      clearPoster()
       setTouched({})
+    } catch (err) {
+      setPosterError(err?.message || 'Gagal mengunggah poster. Silakan coba lagi.')
     } finally {
       setIsSubmitting(false)
     }
@@ -428,6 +478,46 @@ export default function OrgKelolaAcaraPage({
             </div>
           </div>
 
+          <div className="form-group" style={{ marginTop: 4 }}>
+            <label className="form-label" htmlFor="hima-poster">
+              Poster Acara (Opsional • JPG/PNG/WebP, maks. 2 MB)
+            </label>
+            <input
+              id="hima-poster"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              className={`text-input ${posterError ? 'input-has-error' : ''}`}
+              onChange={handlePosterChange}
+            />
+            {posterError && (
+              <p className="input-error-msg" role="alert">
+                <AlertCircleIcon size={15} /> {posterError}
+              </p>
+            )}
+            {posterPreview && (
+              <div style={{ marginTop: 10, display: 'flex', alignItems: 'center', gap: 12 }}>
+                <img
+                  src={posterPreview}
+                  alt="Pratinjau poster acara"
+                  style={{
+                    width: 96,
+                    height: 96,
+                    objectFit: 'cover',
+                    borderRadius: 10,
+                    border: '1px solid var(--color-border, #e2e8f0)',
+                  }}
+                />
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  onClick={clearPoster}
+                >
+                  Hapus Poster
+                </button>
+              </div>
+            )}
+          </div>
+
           <div
             style={{
               marginTop: 'var(--space-sm)',
@@ -460,7 +550,7 @@ export default function OrgKelolaAcaraPage({
               <button
                 type="submit"
                 className="btn btn-primary"
-                disabled={!isFormValid || isSubmitting}
+                disabled={!isFormValid || isSubmitting || Boolean(posterError)}
               >
                 {isSubmitting && <span className="btn-spinner" aria-hidden="true" />}
                 {isSubmitting ? 'Mengirim...' : 'Kirim untuk Persetujuan Admin'}

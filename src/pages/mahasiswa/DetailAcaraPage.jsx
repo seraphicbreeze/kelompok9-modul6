@@ -24,7 +24,22 @@ export default function DetailAcaraPage({
       <div className="detail-grid">
         <div className="card" style={{ padding: 'var(--space-lg)' }}>
           <div className="detail-banner">
+            {event.posterUrl ? (
+            <img
+              src={event.posterUrl}
+              alt={`Poster ${event.title}`}
+              style={{
+                width: '100%',
+                height: '100%',
+                maxHeight: 380,
+                objectFit: 'cover',
+                display: 'block',
+                borderRadius: 'inherit',
+              }}
+            />
+          ) : (
             <EventBannerIllustration type={event.bannerType} large />
+          )}
           </div>
 
           <div className="event-badges" style={{ marginBottom: 14 }}>

@@ -27,7 +27,16 @@ export default function EventCard({
   return (
     <article className={`event-card ${isRegistered ? 'event-card--registered' : ''}`}>
       <div className="event-banner" onClick={() => onViewDetail(event.id)}>
+        {event.posterUrl ? (
+  <img
+    src={event.posterUrl}
+    alt={`Poster ${event.shortTitle || event.title}`}
+    loading="lazy"
+    style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+        />
+      ) : (
         <EventBannerIllustration type={event.bannerType} />
+      )}
         <div
           className={`event-banner-overlay-badges ${
             isRegistered ? 'has-registered-pill' : ''
